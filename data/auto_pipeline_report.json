@@ -1,0 +1,106 @@
+{
+  "orchestrator": "ORQ-01",
+  "overall_status": "PASS",
+  "evidence_status": "MODELO/SIMULACION",
+  "agents": {
+    "BOT-GITHUB-05": {
+      "agent": "BOT-GITHUB-05",
+      "precommit_verdict": "PASS",
+      "issues_count": 0,
+      "issues": [],
+      "pass": true
+    },
+    "QMETA-02": {
+      "agent": "QMETA-02",
+      "diatonic_unison_transmission": 0.0,
+      "diatonic_passband_transmission": 0.9831483181848784,
+      "fractal_order_5": {
+        "fractal_order": 5,
+        "strong_coupling": true,
+        "purcell_margin_log": 1.4607673999023258,
+        "cooperativity": 344.74121515891756,
+        "kappa_eff": 46411625000.00001,
+        "gamma_eff": 510992300.98802394,
+        "decoherence_suppression_db": 12.915856432382933
+      },
+      "cqed_observables": {
+        "gamma_total": 10000000000.0,
+        "cooperativity": 344.74121515891756,
+        "strong_coupling": true,
+        "vacuum_rabi_splitting": 400000000000.0,
+        "transmission_on_resonance": 8.365611497378746e-06,
+        "transmission_at_rabi_peak": 0.6770238785455386
+      },
+      "antibunching": {
+        "g2_zero": 0.18,
+        "threshold": 0.5,
+        "quantum_nonlinearity_confirmed": true
+      },
+      "inverse_purcell_spectral": {
+        "rho_engineered": 0.0001,
+        "dephasing_suppression_factor": 0.0004,
+        "suppression_db": 33.979400086720375
+      },
+      "zne_simulation": {
+        "mode": "simulator",
+        "hardware_backend": "[NO_CONFIRMADO: QUANTUM_TARGET_BACKEND]",
+        "ideal_expectation": 0.8775825618903728,
+        "noisy_raw_scale1": 0.8602052628820868,
+        "noisy_zne_mitigated": 0.8765187707264348
+      },
+      "oam_6g_7g_checklist": {
+        "compliant": true,
+        "f_oam": 0.97,
+        "n_orthogonal_states": 16,
+        "phase_interferometry_verified": true,
+        "log_purcell_margin": 1.4607673999023258,
+        "failed_checks": []
+      },
+      "oam_crosstalk_ber": {
+        "n_modes_evaluated": 4.0,
+        "worst_crosstalk_db": -17.8,
+        "ber": 0.00025,
+        "compliant": true,
+        "failed_checks": []
+      },
+      "pass": true
+    },
+    "CHEMBIO-03": {
+      "agent": "CHEMBIO-03",
+      "ue6_fidelity": {
+        "total_points": 1000,
+        "points_within_tolerance": 1000,
+        "tolerance_m": 5e-07,
+        "fidelity_ratio": 1.0,
+        "fidelity_pct": 100.0,
+        "min_required_pct": 99.9,
+        "mean_deviation_m": 1.0000000000184433e-07,
+        "rmse_m": 1.0000000000184433e-07,
+        "max_deviation_m": 1.0000000000287557e-07,
+        "compliant": true,
+        "evidence_tag": "MODELO/SIMULACION"
+      },
+      "drude_lorentz_eps_real": 0.9166703702057686,
+      "drude_lorentz_eps_imag": 0.0005555308652948758,
+      "reaction_diffusion_mean": 0.49996999999999997,
+      "biosensor_s_log10": 2.699378508857983,
+      "pass": true
+    },
+    "ALGMATH-04": {
+      "agent": "ALGMATH-04",
+      "converged": true,
+      "iterations": 185,
+      "objective_final": 7.688123017071674e-06,
+      "theta_final": [
+        1.2496465050164913,
+        0.8502299360288067
+      ],
+      "unconfirmed_vars": [
+        "g_cavidad [rad*s^-1]",
+        "T_loc [K]"
+      ],
+      "csv_exported": "C:\\Users\\lp-la\\Downloads\\proyecto-cuantico-multiescala\\proyecto-cuantico-multiescala\\data\\sim_maestro_output.csv",
+      "pass": true
+    }
+  }
+}
