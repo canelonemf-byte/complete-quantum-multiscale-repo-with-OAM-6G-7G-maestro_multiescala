@@ -9,8 +9,10 @@ from pathlib import Path
 
 from src.bots.open_science_fetcher import (
     CSV_COLUMNS,
+    build_openalex_url,
     deduplicate_records,
     export_verified_csv,
+    filter_verified_records,
     parse_arxiv_atom,
     parse_openalex_works,
 )
@@ -43,6 +45,17 @@ MOCK_OPENALEX_PAYLOAD = {
             },
             "authorships": [{"author": {"display_name": "C. Author"}}],
         },
+        {
+            "id": "W3",
+            "doi": "10.1000/ncnd.2025",
+            "title": "Non-Commercial OAM Metasurface Study",
+            "publication_year": 2025,
+            "primary_location": {
+                "license": "cc-by-nc-nd",
+                "landing_page_url": "doi:10.1000/ncnd.2025",
+            },
+            "authorships": [{"author": {"display_name": "E. Engineer"}}],
+        },
     ]
 }
 
@@ -70,11 +83,11 @@ class TestOpenScienceFetcher(unittest.TestCase):
     def test_parse_dedup_and_license_rules(self) -> None:
         oa_records = parse_openalex_works(MOCK_OPENALEX_PAYLOAD)
         ax_records = parse_arxiv_atom(MOCK_ARXIV_ATOM)
-        self.assertEqual(len(oa_records), 2)
+        self.assertEqual(len(oa_records), 3)
         self.assertEqual(len(ax_records), 2)
 
         merged = deduplicate_records(oa_records + ax_records)
-        self.assertEqual(len(merged), 3)
+        self.assertEqual(len(merged), 4)
 
         by_id = {r["id_persistente"]: r for r in merged}
         self.assertEqual(
@@ -94,6 +107,19 @@ class TestOpenScienceFetcher(unittest.TestCase):
             "VERIFICADO_LICENCIA_ABIERTA",
         )
 
+    def test_build_openalex_url_oa_filter_and_filter_verified(self) -> None:
+        url_oa = build_openalex_url("6G OAM metasurface", per_page=5, is_oa=True)
+        self.assertIn("filter=is_oa%3Atrue", url_oa)
+        url_all = build_openalex_url("6G OAM metasurface", per_page=5, is_oa=False)
+        self.assertNotIn("is_oa", url_all)
+
+        oa_records = parse_openalex_works(MOCK_OPENALEX_PAYLOAD)
+        verified_all = filter_verified_records(oa_records, exclude_restricted_cc=False)
+        self.assertEqual(len(verified_all), 2)
+        verified_permissive = filter_verified_records(oa_records, exclude_restricted_cc=True)
+        self.assertEqual(len(verified_permissive), 1)
+        self.assertEqual(verified_permissive[0]["id_persistente"], "doi:10.1000/qmeta.2026.01")
+
     def test_export_csv_and_auditor_check(self) -> None:
         records = deduplicate_records(parse_openalex_works(MOCK_OPENALEX_PAYLOAD))
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -104,7 +130,7 @@ class TestOpenScienceFetcher(unittest.TestCase):
                 reader = csv.DictReader(fh)
                 self.assertEqual(reader.fieldnames, CSV_COLUMNS)
                 rows = list(reader)
-                self.assertEqual(len(rows), 2)
+                self.assertEqual(len(rows), 3)
 
             issues = check_open_science_csv(out_csv)
             self.assertEqual(issues, [])

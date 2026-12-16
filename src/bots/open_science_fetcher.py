@@ -3,13 +3,14 @@
 Reglas de seguridad legal integradas:
 - Solo almacena metadatos estructurados y URLs oficiales; nunca descarga ni copia textos completos.
 - Marca `estado_verificacion = PENDIENTE_REVISION_LICENCIA` ante licencias vacías o ambiguas.
-- Utiliza exclusivamente biblioteca estándar de Python.
+- Utiliza exclusivamente biblioteca estándar de Python (con soporte opcional automático para `certifi` en Windows).
 """
 
 from __future__ import annotations
 
 import csv
 import json
+import ssl
 import time
 import urllib.error
 import urllib.parse
@@ -94,10 +95,21 @@ def classify_license(raw_license: str | None) -> tuple[str, str, str]:
     return (lic, "PENDIENTE_REVISION_LICENCIA", "NO_CONFIRMADO")
 
 
+def _build_ssl_context() -> ssl.SSLContext:
+    """Construye un contexto SSL usando `certifi` si está disponible en el entorno."""
+    try:
+        import certifi  # type: ignore[import-not-found]
+
+        return ssl.create_default_context(cafile=certifi.where())
+    except ImportError:
+        return ssl.create_default_context()
+
+
 def _http_get_text(url: str, user_agent: str, timeout_s: float = 15.0) -> str:
     req = urllib.request.Request(url, headers={"User-Agent": user_agent})
+    ctx = _build_ssl_context()
     try:
-        with urllib.request.urlopen(req, timeout=timeout_s) as resp:
+        with urllib.request.urlopen(req, timeout=timeout_s, context=ctx) as resp:
             return resp.read().decode("utf-8", errors="replace")
     except urllib.error.HTTPError as exc:
         raise RuntimeError(f"Error HTTP {exc.code} al consultar {url}") from exc
@@ -188,18 +200,31 @@ def parse_arxiv_atom(xml_text: str) -> list[dict[str, str]]:
     return records
 
 
+def build_openalex_url(
+    query: str,
+    per_page: int = 10,
+    mailto: str | None = None,
+    is_oa: bool = True,
+) -> str:
+    """Construye la URL de consulta de OpenAlex priorizando acceso abierto (`is_oa:true`)."""
+    params: dict[str, str | int] = {"search": query, "per-page": per_page}
+    if is_oa:
+        params["filter"] = "is_oa:true"
+    if mailto:
+        params["mailto"] = mailto
+    return f"https://api.openalex.org/works?{urllib.parse.urlencode(params)}"
+
+
 def fetch_openalex(
     query: str,
     per_page: int = 10,
     mailto: str | None = None,
+    is_oa: bool = True,
     rate_limit_s: float = 0.25,
     timeout_s: float = 15.0,
 ) -> list[dict[str, str]]:
     """Consulta metadatos en OpenAlex API (CC0) respetando límite de tasa."""
-    params: dict[str, str | int] = {"search": query, "per-page": per_page}
-    if mailto:
-        params["mailto"] = mailto
-    url = f"https://api.openalex.org/works?{urllib.parse.urlencode(params)}"
+    url = build_openalex_url(query=query, per_page=per_page, mailto=mailto, is_oa=is_oa)
     raw_json = _http_get_text(url, user_agent="proyecto-cuantico-multiescala/0.1", timeout_s=timeout_s)
     time.sleep(rate_limit_s)
     return parse_openalex_works(json.loads(raw_json))
@@ -243,6 +268,25 @@ def deduplicate_records(records: list[dict[str, str]]) -> list[dict[str, str]]:
     return list(unique.values())
 
 
+def filter_verified_records(
+    records: list[dict[str, str]],
+    exclude_restricted_cc: bool = False,
+) -> list[dict[str, str]]:
+    """Filtra únicamente registros con `VERIFICADO_LICENCIA_ABIERTA`.
+
+    Si `exclude_restricted_cc=True`, excluye también variantes CC con `-nc` o `-nd`.
+    """
+    verified: list[dict[str, str]] = []
+    for rec in records:
+        if rec.get("estado_verificacion") != "VERIFICADO_LICENCIA_ABIERTA":
+            continue
+        lic = rec.get("licencia_detectada", "").lower()
+        if exclude_restricted_cc and ("-nc" in lic or "-nd" in lic):
+            continue
+        verified.append(rec)
+    return verified
+
+
 def export_verified_csv(records: list[dict[str, str]], output_path: Path = DEFAULT_OUTPUT_CSV) -> Path:
     """Exporta metadatos deduplicados a CSV con las columnas obligatorias."""
     output_path.parent.mkdir(parents=True, exist_ok=True)
@@ -258,12 +302,13 @@ def run_pipeline(
     keywords: list[str],
     per_source_limit: int = 5,
     mailto: str | None = None,
+    is_oa: bool = True,
     output_csv: Path = DEFAULT_OUTPUT_CSV,
 ) -> list[dict[str, str]]:
     """Ejecuta consultas combinadas en OpenAlex y arXiv, deduplica y exporta CSV."""
     collected: list[dict[str, str]] = []
     for kw in keywords:
-        collected.extend(fetch_openalex(kw, per_page=per_source_limit, mailto=mailto))
+        collected.extend(fetch_openalex(kw, per_page=per_source_limit, mailto=mailto, is_oa=is_oa))
         collected.extend(fetch_arxiv(kw, max_results=per_source_limit))
     deduped = deduplicate_records(collected)
     export_verified_csv(deduped, output_csv)
@@ -273,7 +318,13 @@ def run_pipeline(
 if __name__ == "__main__":
     default_keywords = [
         "metamaterials quantum photonics",
+        "orbital angular momentum 6G metasurface",
+        "zero noise extrapolation variational quantum",
         "reaction diffusion biosensing",
     ]
-    results = run_pipeline(default_keywords, per_source_limit=5)
-    print(f"Registros exportados (deduplicados): {len(results)} -> {DEFAULT_OUTPUT_CSV}")
+    results = run_pipeline(default_keywords, per_source_limit=5, is_oa=True)
+    verified = filter_verified_records(results)
+    print(
+        f"Registros exportados (deduplicados): {len(results)} "
+        f"| Verificados abiertos: {len(verified)} -> {DEFAULT_OUTPUT_CSV}"
+    )
