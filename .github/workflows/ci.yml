@@ -1,0 +1,31 @@
+name: Auditoría Pre-Commit y Pruebas Multiescala
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  audit-and-test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout del repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Ejecutar auditoría pre-commit (BOT-GITHUB-05 + SUB-ORQ-AUDIT)
+        run: python3 src/bots/repo_auditor.py
+
+      - name: Ejecutar suite de pruebas (unittest)
+        run: python3 -m unittest discover -s tests -v
+
+      - name: Ejecutar suite con pytest (opcional)
+        run: |
+          python3 -m pip install --upgrade pip pytest
+          PYTHONPATH=. pytest -q
