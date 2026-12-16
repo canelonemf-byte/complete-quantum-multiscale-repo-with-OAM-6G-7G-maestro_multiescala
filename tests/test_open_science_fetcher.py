@@ -3,12 +3,16 @@
 from __future__ import annotations
 
 import csv
+import io
 import tempfile
 import unittest
+import urllib.error
+from unittest.mock import patch
 from pathlib import Path
 
 from src.bots.open_science_fetcher import (
     CSV_COLUMNS,
+    _http_get_text,
     build_openalex_url,
     deduplicate_records,
     export_verified_csv,
@@ -135,6 +139,32 @@ class TestOpenScienceFetcher(unittest.TestCase):
             issues = check_open_science_csv(out_csv)
             self.assertEqual(issues, [])
 
+
+    def test_http_get_text_retries_on_429(self) -> None:
+        class _DummyResp:
+            def __init__(self, body: bytes) -> None:
+                self._body = body
+
+            def read(self) -> bytes:
+                return self._body
+
+            def __enter__(self) -> "_DummyResp":
+                return self
+
+            def __exit__(self, *args: object) -> None:
+                return None
+
+        err_429 = urllib.error.HTTPError(
+            url="https://export.arxiv.org/api/query",
+            code=429,
+            msg="Too Many Requests",
+            hdrs={"Retry-After": "1"},  # type: ignore[arg-type]
+            fp=io.BytesIO(b""),
+        )
+        with patch("urllib.request.urlopen", side_effect=[err_429, _DummyResp(b"OK_BODY")]), patch("time.sleep") as m_sleep:
+            out = _http_get_text("https://export.arxiv.org/api/query", user_agent="test/0.1", max_retries=2, backoff_s=1.0)
+        self.assertEqual(out, "OK_BODY")
+        m_sleep.assert_called_once_with(1.0)
 
 if __name__ == "__main__":
     unittest.main()

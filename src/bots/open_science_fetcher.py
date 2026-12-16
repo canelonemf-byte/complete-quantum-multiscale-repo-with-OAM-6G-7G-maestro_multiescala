@@ -105,16 +105,29 @@ def _build_ssl_context() -> ssl.SSLContext:
         return ssl.create_default_context()
 
 
-def _http_get_text(url: str, user_agent: str, timeout_s: float = 15.0) -> str:
-    req = urllib.request.Request(url, headers={"User-Agent": user_agent})
+def _http_get_text(
+    url: str,
+    user_agent: str,
+    timeout_s: float = 15.0,
+    max_retries: int = 3,
+    backoff_s: float = 5.0,
+) -> str:
     ctx = _build_ssl_context()
-    try:
-        with urllib.request.urlopen(req, timeout=timeout_s, context=ctx) as resp:
-            return resp.read().decode("utf-8", errors="replace")
-    except urllib.error.HTTPError as exc:
-        raise RuntimeError(f"Error HTTP {exc.code} al consultar {url}") from exc
-    except urllib.error.URLError as exc:
-        raise RuntimeError(f"Error de red al consultar {url}: {exc.reason}") from exc
+    for attempt in range(max_retries + 1):
+        req = urllib.request.Request(url, headers={"User-Agent": user_agent})
+        try:
+            with urllib.request.urlopen(req, timeout=timeout_s, context=ctx) as resp:
+                return resp.read().decode("utf-8", errors="replace")
+        except urllib.error.HTTPError as exc:
+            if exc.code in {429, 503} and attempt < max_retries:
+                retry_after = exc.headers.get("Retry-After") if exc.headers else None
+                wait_s = float(retry_after) if retry_after and retry_after.isdigit() else backoff_s * (2 ** attempt)
+                time.sleep(wait_s)
+                continue
+            raise RuntimeError(f"Error HTTP {exc.code} al consultar {url}") from exc
+        except urllib.error.URLError as exc:
+            raise RuntimeError(f"Error de red al consultar {url}: {exc.reason}") from exc
+    raise RuntimeError(f"Se agotaron los reintentos al consultar {url}")
 
 
 def parse_openalex_works(payload: dict[str, Any]) -> list[dict[str, str]]:
@@ -303,13 +316,18 @@ def run_pipeline(
     per_source_limit: int = 5,
     mailto: str | None = None,
     is_oa: bool = True,
+    include_arxiv: bool = True,
     output_csv: Path = DEFAULT_OUTPUT_CSV,
 ) -> list[dict[str, str]]:
     """Ejecuta consultas combinadas en OpenAlex y arXiv, deduplica y exporta CSV."""
     collected: list[dict[str, str]] = []
     for kw in keywords:
         collected.extend(fetch_openalex(kw, per_page=per_source_limit, mailto=mailto, is_oa=is_oa))
-        collected.extend(fetch_arxiv(kw, max_results=per_source_limit))
+        if include_arxiv:
+            try:
+                collected.extend(fetch_arxiv(kw, max_results=per_source_limit))
+            except RuntimeError as exc:
+                print(f"[AVISO] arXiv omitido para '{kw}': {exc}")
     deduped = deduplicate_records(collected)
     export_verified_csv(deduped, output_csv)
     return deduped
