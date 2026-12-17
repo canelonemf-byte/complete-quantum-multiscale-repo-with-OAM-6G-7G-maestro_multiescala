@@ -386,7 +386,7 @@ if (V.webgl2) {
         .map((k) => ({ etiqueta: k + ' (en vivo)', valor: typeof j[k] === 'object' ? JSON.stringify(j[k]).slice(0, 40) : String(j[k]), evidencia: 'HECHO' }));
       V.pintarMetricas((cfg.metricas || []).concat(extra));
       V.estado('En vivo: ' + cfg.fuente_vivo + ' · ' + new Date().toLocaleTimeString('es-ES'));
-    } catch (e) { V.estado('Servicio en vivo no disponible: NO_CONFIRMADO'); }
+    } catch (e) { V.estado('Servicio en vivo no disponible (' + (e && e.message ? e.message : e) + '): NO_CONFIRMADO'); }
   }
   vivo(); if (cfg.fuente_vivo) setInterval(vivo, 15000);
 
