@@ -1,6 +1,6 @@
 MIT License
 
-Copyright (c) 2026 Lázaro López Paz (El Prat de Llobregat, Barcelona, España)
+Copyright (c) 2026 Lázaro López Paz
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -20,7 +20,3 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
----
-Nota de alcance:
-- El código de simulación y documentación técnica se distribuye bajo licencia MIT.
-- Las especificaciones de hardware abierto asociadas contemplan CERN-OHL-W-v2 ([NO_CONFIRMADO: hardware_license_file]).
